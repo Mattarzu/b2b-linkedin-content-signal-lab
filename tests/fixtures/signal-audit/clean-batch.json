@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "batch_id": "wave18-clean-batch",
+  "recorded_at": "2026-12-26",
+  "signals": [
+    {
+      "id": "dave-gerhardt-2026-06-01-buyer-education",
+      "expert_id": "dave-gerhardt",
+      "author": "Dave Gerhardt",
+      "canonical_url": "https://www.linkedin.com/posts/davegerhardt_buyer-education-activity-1",
+      "published_at": "2026-06-01",
+      "captured_at": "2026-06-02",
+      "format": "text-post",
+      "themes": ["buyer-education", "founder-led-content"],
+      "body": "Buyer education posts outperform product pitches because they teach a buying criterion before a demo is requested. In the recorded campaign, qualified conversations rose 18% after weekly teardown posts.",
+      "researcher_note": "Grounded metric from the captured campaign log; useful demand-creation example.",
+      "source_ids": ["src-dg-2026-06-01-campaign-log"],
+      "claims": [
+        {
+          "text": "Qualified conversations rose 18% after weekly teardown posts.",
+          "metric": "18%",
+          "source_ids": ["src-dg-2026-06-01-campaign-log"]
+        }
+      ]
+    },
+    {
+      "id": "amanda-natividad-2026-06-03-zero-click",
+      "expert_id": "amanda-natividad",
+      "author": "Amanda Natividad",
+      "canonical_url": "https://www.linkedin.com/posts/amandanat_zero-click-activity-2",
+      "published_at": "2026-06-03",
+      "captured_at": "2026-06-04",
+      "format": "text-post",
+      "themes": ["zero-click-content", "content-distribution"],
+      "body": "Zero-click posts keep the useful idea on LinkedIn instead of forcing a click. The post names the audience, the job to be done, and the next question a buyer should ask.",
+      "researcher_note": "No numeric claim; distribution pattern is described without metrics.",
+      "source_ids": ["src-an-2026-06-03-post"],
+      "claims": []
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "batch_id": "wave18-ungrounded-claims",
+  "recorded_at": "2026-12-26",
+  "signals": [
+    {
+      "id": "ross-simmonds-2026-06-05-pipeline-lift",
+      "expert_id": "ross-simmonds",
+      "author": "Ross Simmonds",
+      "canonical_url": "https://www.linkedin.com/posts/rosssimmonds_pipeline-lift-activity-3",
+      "published_at": "2026-06-05",
+      "captured_at": "2026-06-06",
+      "format": "text-post",
+      "themes": ["content-distribution"],
+      "body": "Repurposing research into LinkedIn posts increased pipeline by 42% in one quarter.",
+      "researcher_note": "Numeric claim is present, but no source ID was recorded.",
+      "source_ids": [],
+      "claims": [
+        {
+          "text": "Pipeline increased by 42% in one quarter.",
+          "metric": "42%",
+          "source_ids": []
+        }
+      ]
+    }
+  ]
+}

@@ -34,8 +34,10 @@ research/
 scripts/
   collect-transcripts.ts    # Transcript API collection pipeline
   validate-research.ts      # Corpus integrity checks
+  audit-signals.ts          # Offline B2B content signal auditor CLI
 docs/
   data-schema.md            # File and metadata conventions
+  signal-auditor.md         # Auditor CLI, exit codes, and report formats
 ```
 
 ## Collection methods
@@ -57,8 +59,36 @@ docs/
 npm install
 npm run typecheck
 npm run validate
+npm test
 npm run check
 ```
+
+## Content signal auditor
+
+The offline auditor checks recorded LinkedIn post/signal batches for schema issues, duplicate fingerprints, ungrounded metric claims, spam/hype patterns, and PII/secret leakage. It does not call LinkedIn or any live API.
+
+```bash
+npm run audit:signals -- --input tests/fixtures/signal-audit/clean-batch.json
+
+npm run audit:signals -- \
+  --input tests/fixtures/signal-audit/ungrounded-claims.json \
+  --format markdown
+
+npm run audit:signals -- \
+  --input research/linkedin-capture-queue.json \
+  --format html
+```
+
+Compare a later run against a saved JSON report:
+
+```bash
+npm run audit:signals -- \
+  --input tests/fixtures/signal-audit/clean-batch.json \
+  --baseline reports/baseline.json \
+  --fail-on-regression
+```
+
+Exit codes: `0` clean/pass, `1` violation or regression, `2` invalid input. See [docs/signal-auditor.md](docs/signal-auditor.md).
 
 ## Status
 

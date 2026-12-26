@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "batch_id": "wave18-duplicates",
+  "recorded_at": "2026-12-26",
+  "signals": [
+    {
+      "id": "devin-reed-2026-06-07-original",
+      "expert_id": "devin-reed",
+      "author": "Devin Reed",
+      "canonical_url": "https://www.linkedin.com/posts/thedevinreed_original-activity-4",
+      "published_at": "2026-06-07",
+      "captured_at": "2026-06-08",
+      "format": "text-post",
+      "themes": ["content-systems"],
+      "body": "A content system beats one-off posting because research, drafting, and distribution stay connected.",
+      "researcher_note": "Original captured post.",
+      "source_ids": ["src-dr-2026-06-07"],
+      "claims": []
+    },
+    {
+      "id": "devin-reed-2026-06-07-exact-copy",
+      "expert_id": "devin-reed",
+      "author": "Devin Reed",
+      "canonical_url": "https://www.linkedin.com/posts/thedevinreed_exact-copy-activity-5",
+      "published_at": "2026-06-07",
+      "captured_at": "2026-06-08",
+      "format": "text-post",
+      "themes": ["content-systems"],
+      "body": "A content system beats one-off posting because research, drafting, and distribution stay connected.",
+      "researcher_note": "Exact duplicate of the original captured post.",
+      "source_ids": ["src-dr-2026-06-07-copy"],
+      "claims": []
+    },
+    {
+      "id": "devin-reed-2026-06-09-near-copy",
+      "expert_id": "devin-reed",
+      "author": "Devin Reed",
+      "canonical_url": "https://www.linkedin.com/posts/thedevinreed_near-copy-activity-6",
+      "published_at": "2026-06-09",
+      "captured_at": "2026-06-10",
+      "format": "text-post",
+      "themes": ["content-systems"],
+      "body": "A content system beats one-off posting because research, drafting, and distribution stay tightly connected.",
+      "researcher_note": "Near-duplicate wording of the original captured post.",
+      "source_ids": ["src-dr-2026-06-09"],
+      "claims": []
+    }
+  ]
+}
