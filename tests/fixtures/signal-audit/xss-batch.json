@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "batch_id": "wave18-xss-batch",
+  "recorded_at": "2026-12-26",
+  "signals": [
+    {
+      "id": "chris-walker-2026-06-13-xss-fixture",
+      "expert_id": "chris-walker",
+      "author": "Chris Walker",
+      "canonical_url": "https://www.linkedin.com/posts/chriswalker171_xss-activity-8",
+      "published_at": "2026-06-13",
+      "captured_at": "2026-06-14",
+      "format": "text-post",
+      "themes": ["demand-creation"],
+      "body": "Demand creation notes with hostile markup: <script>alert(\"xss\")</script> and <img src=x onerror=alert(1)>.",
+      "researcher_note": "HTML report must escape this fixture and remain script-free.",
+      "source_ids": ["src-cw-2026-06-13"],
+      "claims": []
+    }
+  ]
+}

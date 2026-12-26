@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "batch_id": "wave18-schema-invalid",
+  "recorded_at": "2026-12-26",
+  "signals": [
+    {
+      "id": "NOT VALID",
+      "expert_id": "chris-walker",
+      "author": "Chris Walker",
+      "canonical_url": "https://example.com/not-linkedin",
+      "published_at": "June 13",
+      "captured_at": "2026-06-14",
+      "format": "thread",
+      "themes": [],
+      "body": "",
+      "researcher_note": ""
+    }
+  ]
+}

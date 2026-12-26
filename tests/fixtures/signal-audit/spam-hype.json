@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "batch_id": "wave18-spam-hype",
+  "recorded_at": "2026-12-26",
+  "signals": [
+    {
+      "id": "udi-ledergor-2026-06-15-hype",
+      "expert_id": "udi-ledergor",
+      "author": "Udi Ledergor",
+      "canonical_url": "https://www.linkedin.com/posts/udiledergor_hype-activity-9",
+      "published_at": "2026-06-15",
+      "captured_at": "2026-06-16",
+      "format": "text-post",
+      "themes": ["category-creation"],
+      "body": "Comment YES for guaranteed results and DM me for the secret hack. Limited spots!!!",
+      "researcher_note": "Spam and hype fixture.",
+      "source_ids": ["src-ul-2026-06-15"],
+      "claims": []
+    }
+  ]
+}

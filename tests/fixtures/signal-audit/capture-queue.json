@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-12-26",
+  "posts": [
+    {
+      "id": "kieran-flanagan-2026-06-17-experiment",
+      "expert_id": "kieran-flanagan",
+      "author": "Kieran Flanagan",
+      "canonical_url": "https://www.linkedin.com/posts/kieranjflanagan_experiment-activity-10",
+      "published_at": "2026-06-17",
+      "captured_at": "2026-06-18",
+      "format": "text-post",
+      "themes": ["ai-and-growth"],
+      "body": "Treat LinkedIn experiments as documented tests: write the hypothesis, the audience, and the observation window before publishing.",
+      "researcher_note": "Capture-queue compatibility fixture with no numeric claim."
+    }
+  ]
+}
