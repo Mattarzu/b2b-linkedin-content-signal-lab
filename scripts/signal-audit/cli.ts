@@ -121,17 +121,19 @@ export function runCli(argv: string[], cwd = process.cwd()): number {
       return EXIT_OK;
     }
 
-    const inputText = readSafeUtf8File(options.inputPath, options.rootDir, "Input");
-    const batch = parseBatchJson(inputText);
+    const inputRead = readSafeUtf8File(options.inputPath, options.rootDir, "Input");
+    const protectedIdentities = [inputRead.identity];
+    const batch = parseBatchJson(inputRead.text);
     let report = buildAuditReport(batch);
 
     if (options.baselinePath !== null) {
-      const baselineText = readSafeUtf8File(
+      const baselineRead = readSafeUtf8File(
         options.baselinePath,
         options.rootDir,
         "Baseline"
       );
-      const baseline = parseBaselineReport(baselineText);
+      protectedIdentities.push(baselineRead.identity);
+      const baseline = parseBaselineReport(baselineRead.text);
       const baselineDiff = diffAgainstBaseline(report, baseline);
       report = refreshReportDigest({
         schema_version: report.schema_version,
@@ -152,7 +154,13 @@ export function runCli(argv: string[], cwd = process.cwd()): number {
     const rendered = renderReport(report, options.format);
 
     if (options.outputPath !== null) {
-      writeSafeUtf8File(options.outputPath, rendered, options.rootDir, "Output");
+      writeSafeUtf8File(
+        options.outputPath,
+        rendered,
+        options.rootDir,
+        "Output",
+        protectedIdentities
+      );
     } else {
       process.stdout.write(rendered);
     }

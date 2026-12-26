@@ -2,19 +2,35 @@ import {
   closeSync,
   constants,
   fstatSync,
+  ftruncateSync,
   lstatSync,
   openSync,
   readSync,
   realpathSync,
-  writeSync
+  writeSync,
+  type Stats
 } from "node:fs";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 
 import { InvalidInputError } from "./errors.js";
 
-const READ_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW;
+export type FileIdentity = {
+  dev: number;
+  ino: number;
+};
+
+export type SafeReadResult = {
+  text: string;
+  identity: FileIdentity;
+};
+
+const READ_FLAGS =
+  constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 const WRITE_FLAGS =
-  constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW;
+  constants.O_WRONLY |
+  constants.O_CREAT |
+  constants.O_NOFOLLOW |
+  constants.O_NONBLOCK;
 
 function hasTraversalSegment(userPath: string): boolean {
   return userPath.split(/[\\/]/).some((segment) => segment === "..");
@@ -124,18 +140,71 @@ function errnoCode(error: unknown): string {
   return "";
 }
 
-export function readSafeUtf8File(userPath: string, rootDir: string, label = "Input"): string {
+function identityOf(stat: Stats): FileIdentity {
+  return { dev: stat.dev, ino: stat.ino };
+}
+
+function sameIdentity(left: FileIdentity, right: FileIdentity): boolean {
+  return left.dev === right.dev && left.ino === right.ino;
+}
+
+function describeNonRegular(stat: Stats): string {
+  if (stat.isFIFO()) {
+    return "FIFO";
+  }
+  if (stat.isDirectory()) {
+    return "directory";
+  }
+  if (stat.isSymbolicLink()) {
+    return "symbolic link";
+  }
+  if (stat.isSocket()) {
+    return "socket";
+  }
+  return "non-regular file";
+}
+
+function rejectNonRegularFile(stat: Stats, label: string, userPath: string): void {
+  if (stat.isSymbolicLink()) {
+    throw new InvalidInputError(`${label} path rejects symbolic links: ${userPath}`);
+  }
+
+  if (!stat.isFile()) {
+    throw new InvalidInputError(
+      `${label} path must be a regular file (${describeNonRegular(stat)} rejected): ${userPath}`
+    );
+  }
+}
+
+function lstatIfPresent(absolutePath: string): Stats | null {
+  try {
+    return lstatSync(absolutePath);
+  } catch (error) {
+    if (errnoCode(error) === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export function readSafeUtf8File(
+  userPath: string,
+  rootDir: string,
+  label = "Input"
+): SafeReadResult {
   const rootRealPath = resolveRoot(rootDir);
   const absolutePath = resolveCandidate(userPath, rootRealPath, label);
+
+  const listed = lstatIfPresent(absolutePath);
+  if (listed !== null) {
+    rejectNonRegularFile(listed, label, userPath);
+  }
 
   let fd: number | undefined;
   try {
     fd = openSync(absolutePath, READ_FLAGS);
     const stat = fstatSync(fd);
-
-    if (!stat.isFile()) {
-      throw new InvalidInputError(`${label} path must be a regular file: ${userPath}`);
-    }
+    rejectNonRegularFile(stat, label, userPath);
 
     const canonicalPath = realpathSync(absolutePath);
     if (!isInsideRoot(canonicalPath, rootRealPath)) {
@@ -154,7 +223,10 @@ export function readSafeUtf8File(userPath: string, rootDir: string, label = "Inp
       offset += bytesRead;
     }
 
-    return buffer.subarray(0, offset).toString("utf8");
+    return {
+      text: buffer.subarray(0, offset).toString("utf8"),
+      identity: identityOf(stat)
+    };
   } catch (error) {
     if (error instanceof InvalidInputError) {
       throw error;
@@ -183,7 +255,8 @@ export function writeSafeUtf8File(
   userPath: string,
   contents: string,
   rootDir: string,
-  label = "Output"
+  label = "Output",
+  protectedIdentities: FileIdentity[] = []
 ): void {
   const rootRealPath = resolveRoot(rootDir);
   const absolutePath = resolveCandidate(userPath, rootRealPath, label);
@@ -213,9 +286,50 @@ export function writeSafeUtf8File(
     );
   }
 
+  const listed = lstatIfPresent(absolutePath);
+  if (listed !== null) {
+    rejectNonRegularFile(listed, label, userPath);
+    if (listed.nlink > 1) {
+      throw new InvalidInputError(
+        `${label} path rejects hard links (nlink > 1): ${userPath}`
+      );
+    }
+    const listedIdentity = identityOf(listed);
+    if (protectedIdentities.some((identity) => sameIdentity(identity, listedIdentity))) {
+      throw new InvalidInputError(
+        `${label} path matches an input or baseline file: ${userPath}`
+      );
+    }
+  }
+
   let fd: number | undefined;
   try {
     fd = openSync(absolutePath, WRITE_FLAGS, 0o644);
+    const stat = fstatSync(fd);
+    rejectNonRegularFile(stat, label, userPath);
+
+    if (stat.nlink > 1) {
+      throw new InvalidInputError(
+        `${label} path rejects hard links (nlink > 1): ${userPath}`
+      );
+    }
+
+    const outputIdentity = identityOf(stat);
+    if (protectedIdentities.some((identity) => sameIdentity(identity, outputIdentity))) {
+      throw new InvalidInputError(
+        `${label} path matches an input or baseline file: ${userPath}`
+      );
+    }
+
+    const canonicalPath = realpathSync(absolutePath);
+    if (!isInsideRoot(canonicalPath, rootRealPath)) {
+      throw new InvalidInputError(
+        `${label} canonical path escapes the allowed root: ${userPath}`
+      );
+    }
+
+    ftruncateSync(fd, 0);
+
     const payload = Buffer.from(contents, "utf8");
     let offset = 0;
     while (offset < payload.length) {
@@ -230,6 +344,11 @@ export function writeSafeUtf8File(
     if (code === "ELOOP") {
       throw new InvalidInputError(
         `${label} path rejects symbolic links: ${userPath}`
+      );
+    }
+    if (code === "ENXIO") {
+      throw new InvalidInputError(
+        `${label} path must be a regular file (FIFO rejected): ${userPath}`
       );
     }
 

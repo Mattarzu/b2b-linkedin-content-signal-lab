@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  linkSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -25,11 +26,12 @@ type CliResult = {
   stderr: string;
 };
 
-function runCli(args: string[], cwd = repoRoot): CliResult {
+function runCli(args: string[], cwd = repoRoot, timeoutMs?: number): CliResult {
   const result = spawnSync(process.execPath, ["--import", "tsx", cliPath, ...args], {
     cwd,
     encoding: "utf8",
-    env: process.env
+    env: process.env,
+    timeout: timeoutMs
   });
 
   return {
@@ -37,6 +39,11 @@ function runCli(args: string[], cwd = repoRoot): CliResult {
     stdout: result.stdout ?? "",
     stderr: result.stderr ?? ""
   };
+}
+
+function makeFifo(path: string): void {
+  const result = spawnSync("mkfifo", [path], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr ?? "mkfifo failed");
 }
 
 function parseReport(stdout: string): AuditReport {
@@ -273,5 +280,76 @@ describe("B2B content signal auditor", () => {
     const report = parseReport(result.stdout);
     assert.equal(report.signal_count, 0);
     assert.equal(report.status, "pass");
+  });
+
+  it("rejects a FIFO --input quickly with exit code 2", () => {
+    const directory = makeTempDir();
+    const fifoPath = join(directory, "input.fifo");
+    makeFifo(fifoPath);
+
+    const started = Date.now();
+    const result = runCli(["--root", directory, "--input", "input.fifo"], repoRoot, 2500);
+    const elapsedMs = Date.now() - started;
+
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(elapsedMs < 2000, `FIFO --input hung for ${elapsedMs}ms`);
+    assert.match(result.stderr, /regular file|FIFO|named pipe/i);
+  });
+
+  it("rejects a FIFO --output quickly with exit code 2", () => {
+    const directory = makeTempDir();
+    writeFileSync(
+      join(directory, "clean-batch.json"),
+      readFileSync(resolve(repoRoot, fixture("clean-batch.json")))
+    );
+    makeFifo(join(directory, "output.fifo"));
+
+    const started = Date.now();
+    const result = runCli(
+      [
+        "--root",
+        directory,
+        "--input",
+        "clean-batch.json",
+        "--output",
+        "output.fifo"
+      ],
+      repoRoot,
+      2500
+    );
+    const elapsedMs = Date.now() - started;
+
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(elapsedMs < 2000, `FIFO --output hung for ${elapsedMs}ms`);
+    assert.match(result.stderr, /regular file|FIFO|named pipe/i);
+  });
+
+  it("rejects a hard-linked --output with exit code 2", () => {
+    const directory = makeTempDir();
+    writeFileSync(
+      join(directory, "clean-batch.json"),
+      readFileSync(resolve(repoRoot, fixture("clean-batch.json")))
+    );
+    const originalPath = join(directory, "report.json");
+    const hardLinkPath = join(directory, "report.link.json");
+    writeFileSync(originalPath, "preserve-me\n");
+    linkSync(originalPath, hardLinkPath);
+
+    const result = runCli(
+      [
+        "--root",
+        directory,
+        "--input",
+        "clean-batch.json",
+        "--output",
+        "report.link.json"
+      ],
+      repoRoot,
+      2500
+    );
+
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /hard link|nlink|link count/i);
+    assert.equal(readFileSync(originalPath, "utf8"), "preserve-me\n");
   });
 });
