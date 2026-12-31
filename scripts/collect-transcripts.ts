@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 type VideoSource = {
   id: string;
@@ -90,7 +91,7 @@ function isYouTubeUrl(value: string): boolean {
   }
 }
 
-function parseQueue(raw: unknown): VideoQueue {
+export function parseQueue(raw: unknown): VideoQueue {
   if (!isRecord(raw)) {
     throw new Error("video-queue.json must contain an object.");
   }
@@ -341,17 +342,20 @@ function yamlString(value: string): string {
   return JSON.stringify(value);
 }
 
-function renderTranscript(source: VideoSource, transcript: TranscriptResult): string {
-  const collectedAt = new Date().toISOString().slice(0, 10);
+export function transcriptPath(source: VideoSource): string {
+  return `${source.expert_id}--${source.id}.md`;
+}
 
+export function transcriptHeader(
+  source: VideoSource,
+  collectedAt: string,
+  language: string,
+  mode: "native" | "auto"
+): string {
   const themeLines =
     source.themes.length > 0
       ? source.themes.map((theme) => `  - ${yamlString(theme)}`).join("\n")
       : "  - \"unclassified\"";
-
-  const body = transcript.segments
-    .map((segment) => `[${formatTimestamp(segment.offset_ms)}] ${segment.text}`)
-    .join("\n\n");
 
   return `---
 expert: ${yamlString(source.expert_name)}
@@ -363,8 +367,8 @@ published_at: ${yamlString(source.published_at)}
 collected_at: ${yamlString(collectedAt)}
 collection_method: "Supadata Transcript API"
 provider: "Supadata"
-request_mode: ${yamlString(requestMode)}
-language: ${yamlString(transcript.language)}
+request_mode: ${yamlString(mode)}
+language: ${yamlString(language)}
 themes:
 ${themeLines}
 ---
@@ -375,13 +379,21 @@ ${themeLines}
 
 - Expert: ${source.expert_name}
 - Video: ${source.url}
-- Collection mode: ${requestMode}
+- Collection mode: ${mode}
 - Transcript provider: Supadata
 
 ## Transcript
 
-${body}
 `;
+}
+
+function renderTranscript(source: VideoSource, transcript: TranscriptResult): string {
+  const collectedAt = new Date().toISOString().slice(0, 10);
+  const header = transcriptHeader(source, collectedAt, transcript.language, requestMode);
+  const body = transcript.segments
+    .map((segment) => `[${formatTimestamp(segment.offset_ms)}] ${segment.text}`)
+    .join("\n\n");
+  return `${header}${body}\n`;
 }
 
 async function main(): Promise<void> {
@@ -409,10 +421,7 @@ async function main(): Promise<void> {
   let failed = 0;
 
   for (const source of queue.videos) {
-    const outputPath = resolve(
-      outputDirectory,
-      `${source.expert_id}--${source.id}.md`
-    );
+    const outputPath = resolve(outputDirectory, transcriptPath(source));
 
     if (dryRun) {
       console.log(`[dry-run] ${source.expert_name}: ${source.title}`);
@@ -450,7 +459,9 @@ async function main(): Promise<void> {
   }
 }
 
-void main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void main().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
+}
