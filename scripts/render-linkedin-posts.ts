@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 type LinkedInPost = {
   id: string;
@@ -69,7 +70,7 @@ function isLinkedInPostUrl(value: string): boolean {
   }
 }
 
-function parseQueue(raw: unknown): Queue {
+export function parseQueue(raw: unknown): Queue {
   if (!isRecord(raw)) {
     throw new Error("linkedin-capture-queue.json must contain an object.");
   }
@@ -189,7 +190,11 @@ function yamlString(value: string): string {
   return JSON.stringify(value);
 }
 
-function renderPost(post: LinkedInPost): string {
+export function postPath(post: LinkedInPost): string {
+  return `${post.expert_id}/${post.published_at}--${post.id}.md`;
+}
+
+export function renderPost(post: LinkedInPost): string {
   const themeLines = post.themes
     .map((theme) => `  - ${yamlString(theme)}`)
     .join("\n");
@@ -235,7 +240,7 @@ async function main(): Promise<void> {
 
   for (const post of queue.posts) {
     const directory = resolve(outputRoot, post.expert_id);
-    const outputPath = resolve(directory, `${post.published_at}--${post.id}.md`);
+    const outputPath = resolve(outputRoot, postPath(post));
 
     if (dryRun) {
       console.log(`[dry-run] ${post.author}: ${outputPath}`);
@@ -258,7 +263,9 @@ async function main(): Promise<void> {
   console.log(`Summary: ${rendered} rendered, ${skipped} skipped.`);
 }
 
-void main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void main().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
+}

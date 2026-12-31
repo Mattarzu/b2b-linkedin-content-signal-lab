@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 type Expert = {
   id?: unknown;
@@ -22,20 +23,15 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-async function main(): Promise<void> {
+export function validateManifest(raw: unknown, strict = false) {
   const errors: string[] = [];
   const warnings: string[] = [];
-
-  let manifest: Manifest;
-
-  try {
-    manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Manifest;
-  } catch (error) {
-    console.error(`Unable to read ${manifestPath}.`);
-    console.error(error);
-    process.exitCode = 1;
-    return;
+  const registered: { id: string; name: string }[] = [];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    errors.push("expert-manifest.json must contain an object.");
+    return { errors, warnings, registered, count: 0 };
   }
+  const manifest = raw as Manifest;
 
   if (manifest.schema_version !== "1.0") {
     errors.push('schema_version must be exactly "1.0".');
@@ -70,6 +66,10 @@ async function main(): Promise<void> {
 
   experts.forEach((expert, index) => {
     const label = `experts[${index}]`;
+    if (!expert || typeof expert !== "object") {
+      errors.push(`${label} must be an object.`);
+      return;
+    }
 
     if (!isNonEmptyString(expert.id)) {
       errors.push(`${label}.id must be a non-empty string.`);
@@ -87,6 +87,8 @@ async function main(): Promise<void> {
 
     if (!isNonEmptyString(expert.name)) {
       errors.push(`${label}.name must be a non-empty string.`);
+    } else if (isNonEmptyString(expert.id)) {
+      registered.push({ id: expert.id, name: expert.name.trim() });
     }
 
     if (!isNonEmptyString(expert.linkedin_url)) {
@@ -111,7 +113,23 @@ async function main(): Promise<void> {
     }
   });
 
-  console.log(`Research manifest: ${experts.length} expert(s) registered.`);
+  return { errors, warnings, registered, count: experts.length };
+}
+
+async function main(): Promise<void> {
+  let manifest: unknown;
+
+  try {
+    manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  } catch (error) {
+    console.error(`Unable to read ${manifestPath}.`);
+    console.error(error);
+    process.exitCode = 1;
+    return;
+  }
+
+  const { errors, warnings, count } = validateManifest(manifest, strict);
+  console.log(`Research manifest: ${count} expert(s) registered.`);
 
   for (const warning of warnings) {
     console.warn(`Warning: ${warning}`);
@@ -129,4 +147,6 @@ async function main(): Promise<void> {
   console.log("Validation passed.");
 }
 
-void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void main();
+}

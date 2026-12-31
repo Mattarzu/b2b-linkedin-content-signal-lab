@@ -65,6 +65,14 @@ npm run check
 
 `npm run validate` and `npm run validate:strict` flag repeated LinkedIn profiles in `research/expert-manifest.json`, even under different expert IDs. They compare `/in/<slug>` paths without regard to case, trailing slash, query string, or fragment. Each duplicate points to the first matching entry.
 
+## Offline source coverage
+
+Run `npm run --silent research:coverage` for JSON on stdout. Add `-- --as-of YYYY-MM-DD` to pin the cutoff (default: today in UTC). This reads the manifest, both queues and their expected Markdown files without collecting or writing anything.
+
+The [source targets](research/sources.md#per-expert-completion-requirement) are two LinkedIn posts published in the last 12 calendar months (inclusive) and one YouTube video per expert. `selection_gap` counts missing eligible queue entries; `archive_gap` counts missing matching artifacts **including** that shortfall. Totals sum per-expert gaps, so extra posts cannot cover another expert. These are coverage checks, not verification of profiles, links, notes or the collection log.
+
+`sources` traces each queue ID to its URL, expert, expected path, artifact status and exclusion reasons. URL aliases count once; conflicting ownership or known publication dates exclude the group. Posts must match the current renderer, transcripts the collector's header plus timestamped text. Unqueued files are not counted. Gaps are normal (exit `0`); invalid inputs or unsafe reads exit `2`.
+
 ## Content signal auditor
 
 The offline auditor checks recorded LinkedIn post/signal batches for schema issues, duplicate fingerprints, ungrounded metric claims, spam/hype patterns, and PII/secret leakage. It does not call LinkedIn or any live API.
