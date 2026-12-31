@@ -66,6 +66,7 @@ async function main(): Promise<void> {
   }
 
   const usedIds = new Set<string>();
+  const firstExpertByProfile = new Map<string, string>();
 
   experts.forEach((expert, index) => {
     const label = `experts[${index}]`;
@@ -92,6 +93,17 @@ async function main(): Promise<void> {
       errors.push(`${label}.linkedin_url must be a non-empty string.`);
     } else if (!expert.linkedin_url.startsWith("https://www.linkedin.com/")) {
       errors.push(`${label}.linkedin_url must be a canonical LinkedIn URL.`);
+    } else {
+      const { pathname } = new URL(expert.linkedin_url);
+      const profile = pathname.match(/^\/in\/([^/]+)\/?$/i)?.[1].toLowerCase();
+      if (profile) {
+        const first = firstExpertByProfile.get(profile);
+        if (first) {
+          errors.push(`${label}.linkedin_url duplicates ${first}.linkedin_url.`);
+        } else {
+          firstExpertByProfile.set(profile, label);
+        }
+      }
     }
 
     if (!isNonEmptyString(expert.rationale)) {

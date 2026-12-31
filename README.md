@@ -63,6 +63,8 @@ npm test
 npm run check
 ```
 
+`npm run validate` and `npm run validate:strict` flag repeated LinkedIn profiles in `research/expert-manifest.json`, even under different expert IDs. They compare `/in/<slug>` paths without regard to case, trailing slash, query string, or fragment. Each duplicate points to the first matching entry.
+
 ## Content signal auditor
 
 The offline auditor checks recorded LinkedIn post/signal batches for schema issues, duplicate fingerprints, ungrounded metric claims, spam/hype patterns, and PII/secret leakage. It does not call LinkedIn or any live API.
