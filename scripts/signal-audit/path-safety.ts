@@ -192,10 +192,22 @@ export function readSafeUtf8File(
   rootDir: string,
   label = "Input"
 ): SafeReadResult {
+  return readCheckedFile(userPath, rootDir, label, false);
+}
+
+// Check the entire path before treating an absent leaf as a missing artifact.
+export function readOptionalSafeUtf8File(userPath: string, rootDir: string): SafeReadResult | undefined {
+  return readCheckedFile(userPath, rootDir, "Input", true);
+}
+
+function readCheckedFile(userPath: string, rootDir: string, label: string, optional: false): SafeReadResult;
+function readCheckedFile(userPath: string, rootDir: string, label: string, optional: boolean): SafeReadResult | undefined;
+function readCheckedFile(userPath: string, rootDir: string, label: string, optional: boolean) {
   const rootRealPath = resolveRoot(rootDir);
   const absolutePath = resolveCandidate(userPath, rootRealPath, label);
 
   const listed = lstatIfPresent(absolutePath);
+  if (optional && listed === null) return;
   if (listed !== null) {
     rejectNonRegularFile(listed, label, userPath);
   }

@@ -9,6 +9,7 @@
     "validate": "tsx scripts/validate-research.ts",
     "validate:strict": "tsx scripts/validate-research.ts --strict",
     "research:coverage": "tsx scripts/research-coverage.ts",
+    "research:synthesis": "tsx scripts/research-synthesis.ts",
     "collect:transcripts": "tsx scripts/collect-transcripts.ts",
     "check": "npm run typecheck && npm run validate && npm run render:linkedin-posts:dry && npm run collect:transcripts:dry && npm test",
     "collect:transcripts:dry": "tsx scripts/collect-transcripts.ts --dry-run",
