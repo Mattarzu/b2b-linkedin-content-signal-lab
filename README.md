@@ -73,6 +73,19 @@ The [source targets](research/sources.md#per-expert-completion-requirement) are 
 
 `sources` traces each queue ID to its URL, expert, expected path, artifact status and exclusion reasons. URL aliases count once; conflicting ownership or known publication dates exclude the group. Posts must match the current renderer, transcripts the collector's header plus timestamped text. Unqueued files are not counted. Gaps are normal (exit `0`); invalid inputs or unsafe reads exit `2`.
 
+## Offline evidence synthesis
+
+Run `npm run --silent research:synthesis -- --as-of YYYY-MM-DD` to check citations and print a JSON synthesis. The cutoff defaults to today in UTC. Start with [the empty evidence file](research/other/evidence.json) or pass `--input <file>` inside the repository. The command only reads local files.
+
+Use `schema_version` `"1.0"` and two arrays. Give each entry a lowercase kebab-case `id` unique within its array.
+
+* **`observations`** — Set `channel` (`linkedin` or `youtube`), queue `source_id`, one declared `theme` (excluding `unclassified`) and a verbatim `quote`. For YouTube also supply `timestamp` as printed without brackets (`MM:SS` or `HH:MM:SS`). Quotes must occur in the captured post body or within one segment at that time. Matching preserves case and normalizes CRLF.
+* **`hypotheses`** — Set `text` and a nonempty array of distinct `observation_ids`. Every reference must resolve to accepted evidence. Hypotheses remain separate from observations and patterns.
+
+Only eligible, matching archives from the coverage check can support citations. Following the [evidence standard](research/other/research-method.md#evidence-standard), `recurring_patterns` groups cited themes across at least two distinct source keys and two experts. This is a proxy for independence. Researchers still assess whether each quote supports the theme. The report includes accepted quotes and lists eligible archives awaiting citations in `uncited_sources`.
+
+Exit `0` means no rejected entries, even for an empty corpus. Exit `1` includes accepted results and rejection reasons in `rejected`. Invalid input or unsafe paths exit `2` with diagnostics on stderr.
+
 ## Content signal auditor
 
 The offline auditor checks recorded LinkedIn post/signal batches for schema issues, duplicate fingerprints, ungrounded metric claims, spam/hype patterns, and PII/secret leakage. It does not call LinkedIn or any live API.

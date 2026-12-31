@@ -1,14 +1,12 @@
-import { lstatSync } from "node:fs";
-import { resolve } from "node:path";
 import { parseQueue as parseVideos, transcriptHeader, transcriptPath } from "./collect-transcripts.js";
 import { parseQueue as parsePosts, postPath, renderPost } from "./render-linkedin-posts.js";
-import { readSafeUtf8File } from "./signal-audit/path-safety.js";
+import { readOptionalSafeUtf8File, readSafeUtf8File } from "./signal-audit/path-safety.js";
 import { validateManifest } from "./validate-research.js";
 
 type Post = ReturnType<typeof parsePosts>["posts"][number];
 type Video = ReturnType<typeof parseVideos>["videos"][number];
 type Channel = "linkedin" | "youtube";
-type Source = {
+export type Source = {
   channel: Channel;
   source_id: string;
   expert_id: string;
@@ -62,26 +60,36 @@ function sourceKey(channel: Channel, raw: string): string | undefined {
   return activity ? `activity:${activity}` : `post:${slug}`;
 }
 
-function matchesTranscript(text: string, video: Video, asOf: string): boolean {
+type Artifact = {
+  body: string;
+  themes: string[];
+  collected_at: string;
+};
+
+function transcriptContent(text: string, video: Video, asOf: string): Artifact | undefined {
   // Rebuild the collector's header using only the fields unknown at selection time.
   const collected = text.match(/^collected_at: "(\d{4}-\d{2}-\d{2})"$/m)?.[1];
   const mode = text.match(/^request_mode: "(native|auto)"$/m)?.[1];
   const language = text.match(/^language: "([^"\n]+)"$/m)?.[1];
-  if (!collected || !isDate(collected) || collected > asOf || !language?.trim()) return false;
-  if (video.published_at !== "unknown" && collected < video.published_at) return false;
-  if (mode !== "native" && mode !== "auto") return false;
+  if (!collected || !isDate(collected) || collected > asOf || !language?.trim()) return;
+  if (video.published_at !== "unknown" && collected < video.published_at) return;
+  if (mode !== "native" && mode !== "auto") return;
   const header = transcriptHeader(video, collected, language, mode);
-  return text.startsWith(header) &&
-    /^\[(?:\d{2,}:)?[0-5]\d:[0-5]\d\][ \t]+\S/.test(text.slice(header.length));
+  if (!text.startsWith(header)) return;
+  const body = text.slice(header.length);
+  if (/^\[(?:\d{2,}:)?[0-5]\d:[0-5]\d\][ \t]+\S/.test(body)) {
+    return { body, themes: video.themes, collected_at: collected };
+  }
 }
 
-function inspectArtifact(root: string, path: string, item: Post | Video, asOf: string): Source["artifact"] {
-  if (!lstatSync(resolve(root, path), { throwIfNoEntry: false })) return "missing";
-  const text = readSafeUtf8File(path, root).text.replace(/\r\n/g, "\n");
-  const matched = "body" in item
-    ? text === renderPost(item).replace(/\r\n/g, "\n")
-    : matchesTranscript(text, item, asOf);
-  return matched ? "matched" : "mismatch";
+function inspectArtifact(root: string, path: string, item: Post | Video, asOf: string) {
+  const file = readOptionalSafeUtf8File(path, root);
+  if (!file) return "missing";
+  const text = file.text.replace(/\r\n/g, "\n");
+  if (!("body" in item)) return transcriptContent(text, item, asOf) ?? "mismatch";
+  if (text !== renderPost(item).replace(/\r\n/g, "\n")) return "mismatch";
+  // The archived post matches the renderer. Never search front matter or researcher notes.
+  return { body: item.body.replace(/\r\n/g, "\n"), themes: item.themes, collected_at: item.captured_at };
 }
 
 function reconcile(group: Source[]): void {
@@ -117,7 +125,7 @@ function measure(sources: Source[], channel: Channel) {
   };
 }
 
-function readJson(root: string, path: string): unknown {
+export function readJson(root: string, path: string): unknown {
   const { text } = readSafeUtf8File(path, root);
   try {
     return JSON.parse(text);
@@ -126,7 +134,7 @@ function readJson(root: string, path: string): unknown {
   }
 }
 
-export function buildCoverage(root: string, asOf: string) {
+function scanCorpus(root: string, asOf: string, artifacts?: Map<Source, Artifact>) {
   const recentSince = yearBefore(asOf);
   const manifest = validateManifest(readJson(root, "research/expert-manifest.json"));
   if (manifest.errors.length) throw new Error(manifest.errors.join("\n"));
@@ -156,11 +164,12 @@ export function buildCoverage(root: string, asOf: string) {
       excluded.push("invalid-capture-date");
     }
     const key = sourceKey(channel, url);
+    const artifact = inspectArtifact(root, path, item, asOf);
     const source: Source = {
       channel, source_id: item.id, expert_id: item.expert_id, url, source_key: key ?? null,
-      published_at: published,
-      path, artifact: inspectArtifact(root, path, item, asOf), excluded
+      published_at: published, path, artifact: typeof artifact === "string" ? artifact : "matched", excluded
     };
+    if (typeof artifact !== "string") artifacts?.set(source, artifact);
     owner?.sources.push(source);
     if (!key) excluded.push("unsupported-source-url");
     else {
@@ -172,6 +181,19 @@ export function buildCoverage(root: string, asOf: string) {
   });
   for (const group of groups.values()) reconcile(group);
 
+  return { recentSince, experts, sources };
+}
+
+// Use the same snapshot for provenance checks and quotation matching. Keep bodies
+// out of the public coverage report and out of memory for coverage-only runs.
+export function readEvidenceSources(root: string, asOf: string) {
+  const artifacts = new Map<Source, Artifact>();
+  const { sources } = scanCorpus(root, asOf, artifacts);
+  return sources.map(source => ({ source, artifact: artifacts.get(source) }));
+}
+
+export function buildCoverage(root: string, asOf: string) {
+  const { recentSince, experts, sources } = scanCorpus(root, asOf);
   const rows = Array.from(experts, ([id, { name, sources }]) => ({
     id, name, linkedin: measure(sources, "linkedin"), youtube: measure(sources, "youtube")
   }));
