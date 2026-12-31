@@ -125,3 +125,7 @@ npm run collect:transcripts -- --allow-generated
 ~~~
 
 Existing transcript files are not overwritten unless `--force` is passed.
+
+## Licencia
+
+Este proyecto se distribuye bajo la [Apache License 2.0](LICENSE). Los nombres y logotipos no están incluidos en esa licencia; ver [marcas](TRADEMARKS.md).
